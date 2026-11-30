@@ -46,7 +46,7 @@ public class TrackView {
             track.getInnerWidth(),
             track.getInnerHeight()
         );
-        double innerArc = Math.max(20, track.getCornerArc() - 60);
+        double innerArc = track.getInnerCornerArc();
         innerGrass.setArcWidth(innerArc);
         innerGrass.setArcHeight(innerArc);
         innerGrass.setFill(Color.GREEN);

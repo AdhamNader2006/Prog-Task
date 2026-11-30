@@ -50,6 +50,9 @@ private boolean active;
     public void deactivate(){
         active=false;
     }
+    public void activate(){
+        active=true;
+    }
    public abstract void applyEffect(Vehicle v);
        
    

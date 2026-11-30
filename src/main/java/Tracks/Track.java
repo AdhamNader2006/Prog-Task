@@ -8,11 +8,15 @@ package Tracks;
  *
  * @author LENOVO
  */
+import TrackObjects.TrackObject;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Track {
     private final List<Checkpoint> checkpoints = new ArrayList<>();
+
+    // Obstacles, boosts and oil spills placed on the road
+    private final List<TrackObject> trackObjects = new ArrayList<>();
 
     // Start / Finish line rectangle
     private double finishX;
@@ -55,6 +59,14 @@ public class Track {
 
     public List<Checkpoint> getCheckpoints() {
         return checkpoints;
+    }
+
+    public void addTrackObject(TrackObject object) {
+        trackObjects.add(object);
+    }
+
+    public List<TrackObject> getTrackObjects() {
+        return trackObjects;
     }
 
     public double getFinishX() {
@@ -105,6 +117,7 @@ public class Track {
     public double getOuterWidth() { return outerWidth; }
     public double getOuterHeight() { return outerHeight; }
     public double getCornerArc() { return cornerArc; }
+    public double getInnerCornerArc() { return Math.max(20, cornerArc - 60); }
 
     public double getInnerX() { return innerX; }
     public double getInnerY() { return innerY; }
@@ -131,10 +144,23 @@ public class Track {
         return px >= x && px <= (x + w) && py >= y && py <= (y + h);
     }
 
+    // Same rounded corners as the drawing in TrackView
+    private boolean insideRoundedRect(double px, double py, double x, double y, double w, double h, double radius) {
+        if (!insideRect(px, py, x, y, w, h)) {
+            return false;
+        }
+        double r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        double nearestX = Math.max(x + r, Math.min(px, x + w - r));
+        double nearestY = Math.max(y + r, Math.min(py, y + h - r));
+        double dx = px - nearestX;
+        double dy = py - nearestY;
+        return dx * dx + dy * dy <= r * r;
+    }
+
     // True if inside the outer loop and outside the inner grass island
     public boolean isOnRoad(double px, double py) {
-        boolean insideOuter = insideRect(px, py, outerX, outerY, outerWidth, outerHeight);
-        boolean insideInner = insideRect(px, py, innerX, innerY, innerWidth, innerHeight);
+        boolean insideOuter = insideRoundedRect(px, py, outerX, outerY, outerWidth, outerHeight, cornerArc / 2);
+        boolean insideInner = insideRoundedRect(px, py, innerX, innerY, innerWidth, innerHeight, getInnerCornerArc() / 2);
         return insideOuter && !insideInner;
     }
 
