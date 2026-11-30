@@ -13,6 +13,9 @@ public abstract class Vehicle {
     private double positionX;
     private double positionY;
     private double heading;
+    private long boostEndTime = 0;
+    private double boostAmount = 0;
+    private long steeringDisabledUntil = 0;
 
     public Vehicle(String name, double Maxspeed, double acc, double handling, double speed, double positionX, double positionY, double heading) {
         this.name = name;
@@ -84,18 +87,64 @@ public abstract class Vehicle {
     public double getHeading() {
         return heading;
     }
+    public void activateBoost(double amount, double duration) {
+
+    boostAmount = amount;
+
+    double boostedSpeed = Math.min(
+            getSpeed() + amount,
+            getMaxspeed() + amount
+    );
+
+    setSpeed(boostedSpeed);
+
+    boostEndTime = System.nanoTime()
+            + (long)(duration * 1_000_000_000L);
+}
 
     public void setHeading(double heading) {
         this.heading = heading;
     }
-    public abstract void oncollision();
-    public void accelerate(){
-        this.setSpeed(Math.min(this.getSpeed()+this.getAcc(),this.getMaxspeed()));
+    public void updateEffects() {
+
+    if (boostEndTime != 0 &&
+            System.nanoTime() >= boostEndTime) {
+
+        boostAmount = 0;
+        boostEndTime = 0;
+
+        setSpeed(Math.min(getSpeed(), getMaxspeed()));
     }
+}
+    public abstract void oncollision();
+    public void accelerate() {
+
+    double currentMaxSpeed = getMaxspeed();
+
+    if (System.nanoTime() < boostEndTime) {
+        currentMaxSpeed += boostAmount;
+    }
+
+    setSpeed(Math.min(
+            getSpeed() + getAcc(),
+            currentMaxSpeed
+    ));
+}
+    public void disableSteering(double duration) {
+
+    steeringDisabledUntil = System.nanoTime()
+            + (long)(duration * 1_000_000_000L);
+}
     public void brake(){
         this.setSpeed(Math.max(this.getSpeed()-this.getAcc(),0));
     }
+   
     public void steer(double direction) {
+
+    if (System.nanoTime() < steeringDisabledUntil) {
+        return;
+    }
+
     setHeading(getHeading() + (direction * getHandling()));
 }
     public void move() {
