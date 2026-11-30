@@ -146,11 +146,24 @@ public class Track {
         return insideRect(px, py, finishX, finishY, finishWidth, finishHeight);
     }
 
+    private boolean overlapsFinish(Checkpoint cp) {
+        return cp.getX() <= finishX + finishWidth && cp.getX() + cp.getWidth() >= finishX
+                && cp.getY() <= finishY + finishHeight && cp.getY() + cp.getHeight() >= finishY;
+    }
+
     public int updateNextCheckpoint(double px, double py, int currentNextCheckpoint) {
         if (currentNextCheckpoint >= 0 && currentNextCheckpoint < checkpoints.size()) {
             Checkpoint target = checkpoints.get(currentNextCheckpoint);
             if (target.contains(px, py)) {
                 return currentNextCheckpoint + 1;
+            }
+            // Crossing the finish line with checkpoints missing restarts the lap,
+            // so driving backwards can not build up progress
+            // (a checkpoint placed on the finish line itself keeps its progress)
+            boolean lastIsOnFinish = currentNextCheckpoint > 0
+                    && overlapsFinish(checkpoints.get(currentNextCheckpoint - 1));
+            if (isAtFinishLine(px, py) && !lastIsOnFinish) {
+                return 0;
             }
         }
         return currentNextCheckpoint;
