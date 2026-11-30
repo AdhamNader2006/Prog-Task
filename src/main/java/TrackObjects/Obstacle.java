@@ -20,7 +20,6 @@ public class Obstacle extends TrackObject {
                     double x, double y, double width, double height) {
 
         super(x, y, width, height);
-        // An obstacle can only slow a vehicle down
         this.impactStrength = impactStrength > 0 ? impactStrength : 0;
         this.obstacleType = obstacleType;
     }
