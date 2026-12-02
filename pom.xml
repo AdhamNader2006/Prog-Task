@@ -31,7 +31,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>com.mycompany.myfirstjavafx.App</mainClass>
+                    <mainClass>Game.Main</mainClass>
                 </configuration>
                 <executions>
                     <execution>
