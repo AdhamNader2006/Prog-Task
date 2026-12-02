@@ -77,8 +77,8 @@ public class Track {
         return trackObjects;
     }
 
-    // Checks every obstacle, boost and oil spill against the whole car.
-    // When the car drives onto an active object, its effect is applied (polymorphism).
+    // Checks every obstacle, boost and oil spill against the points of the car.
+    // When the car drives onto an active object, applyEffect() of the object is called (polymorphism).
     // Returns the objects that were applied in this step.
     public List<TrackObject> checkTrackObjects(Vehicle vehicle, double carLength, double carWidth) {
         List<TrackObject> applied = new ArrayList<>();
@@ -94,32 +94,65 @@ public class Track {
         return applied;
     }
 
-    // True if any part of the car (a turned rectangle) touches the object (a rectangle).
-    // Two rectangles touch, unless there is a gap between them when they are seen
-    // along the x axis, the y axis, the length of the car or the width of the car.
-    public boolean carTouches(Vehicle vehicle, double carLength, double carWidth, TrackObject object) {
-        double radians = Math.toRadians(vehicle.getHeading());
-        double cos = Math.cos(radians);
-        double sin = Math.sin(radians);
-        double halfLength = carLength / 2;
-        double halfWidth = carWidth / 2;
-        double halfObjectWidth = object.getWidth() / 2;
-        double halfObjectHeight = object.getHeight() / 2;
-        double dx = object.getX() + halfObjectWidth - vehicle.getPositionX();
-        double dy = object.getY() + halfObjectHeight - vehicle.getPositionY();
+    // Distance between the points checked on the edge of the car
+    private static final double POINT_STEP = 2;
 
-        // Seen along the x axis and the y axis
-        double carHalfX = Math.abs(cos) * halfLength + Math.abs(sin) * halfWidth;
-        double carHalfY = Math.abs(sin) * halfLength + Math.abs(cos) * halfWidth;
-        if (Math.abs(dx) > carHalfX + halfObjectWidth || Math.abs(dy) > carHalfY + halfObjectHeight) {
-            return false;
+    // True if any point of the car touches the rectangle of the object.
+    // 1. Every point on the edge of the car is checked with contains() of the object.
+    // 2. The corners of the object are checked too, for a small object under the car.
+    public boolean carTouches(Vehicle vehicle, double carLength, double carWidth, TrackObject object) {
+        for (double[] point : carPoints(vehicle, carLength, carWidth)) {
+            if (object.contains(point[0], point[1])) {
+                return true;
+            }
         }
-        // Seen along the length and the width of the car
-        double alongCar = Math.abs(dx * cos + dy * sin);
-        double acrossCar = Math.abs(-dx * sin + dy * cos);
-        double objectHalfAlong = Math.abs(cos) * halfObjectWidth + Math.abs(sin) * halfObjectHeight;
-        double objectHalfAcross = Math.abs(sin) * halfObjectWidth + Math.abs(cos) * halfObjectHeight;
-        return alongCar <= halfLength + objectHalfAlong && acrossCar <= halfWidth + objectHalfAcross;
+        double[][] corners = {
+            {object.getX(), object.getY()},
+            {object.getX() + object.getWidth(), object.getY()},
+            {object.getX(), object.getY() + object.getHeight()},
+            {object.getX() + object.getWidth(), object.getY() + object.getHeight()}
+        };
+        for (double[] corner : corners) {
+            if (insideCar(vehicle, carLength, carWidth, corner[0], corner[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The points on the edge of the car, turned with the heading of the car
+    public List<double[]> carPoints(Vehicle vehicle, double carLength, double carWidth) {
+        List<double[]> points = new ArrayList<>();
+        int stepsAlong = (int) Math.ceil(carLength / POINT_STEP);
+        int stepsAcross = (int) Math.ceil(carWidth / POINT_STEP);
+        for (int i = 0; i <= stepsAlong; i++) {
+            double along = -carLength / 2 + carLength * i / stepsAlong;
+            points.add(carPoint(vehicle, along, -carWidth / 2));
+            points.add(carPoint(vehicle, along, carWidth / 2));
+        }
+        for (int i = 1; i < stepsAcross; i++) {
+            double across = -carWidth / 2 + carWidth * i / stepsAcross;
+            points.add(carPoint(vehicle, -carLength / 2, across));
+            points.add(carPoint(vehicle, carLength / 2, across));
+        }
+        return points;
+    }
+
+    // A point of the car: "along" to the front, "across" to the right side
+    private double[] carPoint(Vehicle vehicle, double along, double across) {
+        double radians = Math.toRadians(vehicle.getHeading());
+        double x = vehicle.getPositionX() + along * Math.cos(radians) - across * Math.sin(radians);
+        double y = vehicle.getPositionY() + along * Math.sin(radians) + across * Math.cos(radians);
+        return new double[]{x, y};
+    }
+
+    private boolean insideCar(Vehicle vehicle, double carLength, double carWidth, double px, double py) {
+        double radians = Math.toRadians(vehicle.getHeading());
+        double dx = px - vehicle.getPositionX();
+        double dy = py - vehicle.getPositionY();
+        double along = dx * Math.cos(radians) + dy * Math.sin(radians);
+        double across = -dx * Math.sin(radians) + dy * Math.cos(radians);
+        return Math.abs(along) <= carLength / 2 && Math.abs(across) <= carWidth / 2;
     }
 
     public double getFinishX() {

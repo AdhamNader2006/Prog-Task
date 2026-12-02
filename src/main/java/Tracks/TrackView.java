@@ -8,6 +8,7 @@ package Tracks;
  *
  * @author LENOVO
  */
+import TrackObjects.TrackObject;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
@@ -18,6 +19,7 @@ import java.util.List;
 public class TrackView {
     private final Pane root = new Pane();
     private final List<Rectangle> checkpointShapes = new ArrayList<>();
+    private final List<Rectangle> objectAreas = new ArrayList<>();
 
     public TrackView(Track track, double screenWidth, double screenHeight, boolean showCheckpointsDebug) {
         // 1. Outer grass background
@@ -113,10 +115,28 @@ public class TrackView {
             checkpointShapes.add(cpRect);
             root.getChildren().add(cpRect);
         }
+
+        // 7. Rocks, cones, boosts and oil spills: one rectangle each, the area that
+        //    Track checks when a car touches them. Invisible like the checkpoints,
+        //    because the pictures are drawn by TrackObjectView. Yellow in debug mode.
+        for (TrackObject object : track.getTrackObjects()) {
+            Rectangle area = new Rectangle(object.getX(), object.getY(), object.getWidth(), object.getHeight());
+            area.setFill(Color.TRANSPARENT);
+            area.setStroke(showCheckpointsDebug ? Color.YELLOW : Color.TRANSPARENT);
+            area.setStrokeWidth(2);
+            objectAreas.add(area);
+            root.getChildren().add(area);
+        }
     }
 
     public Pane getRoot() {
         return root;
+    }
+
+    public void setDebugObjectAreasVisible(boolean visible) {
+        for (Rectangle area : objectAreas) {
+            area.setStroke(visible ? Color.YELLOW : Color.TRANSPARENT);
+        }
     }
 
     public void setDebugCheckpointsVisible(boolean visible) {

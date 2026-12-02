@@ -40,6 +40,8 @@ public class GameController extends AnimationTimer {
     private static final double STEER_SCALE = 0.6;        // part of the handling used in each step
     private static final double FULL_STEER_SPEED = 40;    // slower cars turn less, standing cars don't turn
     private static final double ROLLING = 0.7;            // speed lost in each step without a key
+    private static final double REVERSE_ACCELERATION = 0.5; // part of the acceleration used backwards
+    private static final double REVERSE_LIMIT = 0.4;      // part of the max speed allowed backwards
     private static final double CAR_DISTANCE = 30;        // closer than this is a crash
     private static final double RESPAWN = 6.0;            // seconds until a used object comes back
 
@@ -147,12 +149,16 @@ public class GameController extends AnimationTimer {
     private void drive(Player player) {
         Vehicle vehicle = player.getVehicle();
         vehicle.updateEffects();
-        if (input.isPressed(player.getDown())) {
-            vehicle.brake();
-        } else if (input.isPressed(player.getUp())) {
+        boolean forward = input.isPressed(player.getUp());
+        boolean backward = input.isPressed(player.getDown());
+        if (backward && !forward) {
+            reverse(vehicle);
+        } else if (forward && !backward) {
             vehicle.accelerate();
         } else {
-            vehicle.setSpeed(Math.max(0, vehicle.getSpeed() - ROLLING));
+            // No key: the car rolls out to a stop, forwards or backwards
+            double speed = vehicle.getSpeed();
+            vehicle.setSpeed(speed > 0 ? Math.max(0, speed - ROLLING) : Math.min(0, speed + ROLLING));
         }
 
         double direction = 0;
@@ -163,9 +169,21 @@ public class GameController extends AnimationTimer {
             direction += 1;
         }
         // BONUS: realistic steering. On an oil spill the vehicle ignores steer() and slides straight on
-        double grip = Math.min(1, vehicle.getSpeed() / FULL_STEER_SPEED);
+        double grip = Math.min(1, Math.abs(vehicle.getSpeed()) / FULL_STEER_SPEED);
         if (direction != 0 && grip > 0) {
-            vehicle.steer(direction * STEER_SCALE * grip);
+            // When driving backwards the car turns the other way, like a real car
+            double gear = vehicle.getSpeed() > 0 ? 1 : -1;
+            vehicle.steer(direction * gear * STEER_SCALE * grip);
+        }
+    }
+
+    // S / Down arrow: the car slows down, and when it stands still it drives backwards
+    private void reverse(Vehicle vehicle) {
+        if (vehicle.getSpeed() > 0) {
+            vehicle.brake();
+        } else {
+            double slowest = -vehicle.getMaxspeed() * REVERSE_LIMIT;
+            vehicle.setSpeed(Math.max(slowest, vehicle.getSpeed() - vehicle.getAcc() * REVERSE_ACCELERATION));
         }
     }
 
@@ -230,7 +248,7 @@ public class GameController extends AnimationTimer {
         a.setPositionY(track.clampY(a.getPositionY() - dy * push));
         b.setPositionX(track.clampX(b.getPositionX() + dx * push));
         b.setPositionY(track.clampY(b.getPositionY() + dy * push));
-        if (a.getSpeed() > 0 || b.getSpeed() > 0) {
+        if (a.getSpeed() != 0 || b.getSpeed() != 0) {
             players.forEach(Player::crash);
         }
     }
@@ -318,7 +336,7 @@ public class GameController extends AnimationTimer {
             carViews.get(i).update(player.getVehicle());
             carViews.get(i).setBoosting(player.isBoosting());
             hud.setPlayer(i, Math.min(settings.getLaps(), player.getLaps() + 1), settings.getLaps(),
-                    player.getNextCheckpoint(), track.getCheckpoints().size(), player.getVehicle().getSpeed(),
+                    player.getNextCheckpoint(), track.getCheckpoints().size(), Math.abs(player.getVehicle().getSpeed()),
                     player.getVehicle().getMaxspeed(), isAhead(i) ? "1st" : "2nd", stateText(player));
         }
         objectViews.forEach(TrackObjectView::update);
@@ -339,6 +357,9 @@ public class GameController extends AnimationTimer {
         }
         if (player.isBoosting()) {
             return "BOOST!";
+        }
+        if (player.getVehicle().getSpeed() < 0) {
+            return "REVERSE";
         }
         return player.isOnRoad() ? "" : "ON THE GRASS: SLOW";
     }
