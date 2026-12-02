@@ -187,17 +187,17 @@ public class GameController extends AnimationTimer {
     }
 
     private void useTrackObjects(Player player) {
-        for (TrackObject object : track.getTrackObjects()) {
-            if (player.startsTouching(object) && object.isActive()) {
-                object.applyEffect(player.getVehicle());
-                if (object instanceof oilspill) {
-                    player.startSlide(((oilspill) object).getDuration());
-                } else if (object instanceof Boost) {
-                    player.startBoost(((Boost) object).getDuration());
-                }
-                if (!object.isActive()) {
-                    respawn.put(object, RESPAWN);
-                }
+        // The track checks the whole car and calls applyEffect on what it touches
+        List<TrackObject> applied = track.checkTrackObjects(player.getVehicle(),
+                player.getCarLength(), player.getCarWidth());
+        for (TrackObject object : applied) {
+            if (object instanceof oilspill) {
+                player.startSlide(((oilspill) object).getDuration());
+            } else if (object instanceof Boost) {
+                player.startBoost(((Boost) object).getDuration());
+            }
+            if (!object.isActive()) {
+                respawn.put(object, RESPAWN);
             }
         }
     }

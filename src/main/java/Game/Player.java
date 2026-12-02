@@ -1,10 +1,7 @@
 package Game;
 
 import Screens.VehicleChoice;
-import TrackObjects.TrackObject;
 import Vehicles.Vehicle;
-import java.util.HashSet;
-import java.util.Set;
 import javafx.scene.input.KeyCode;
 
 /**
@@ -31,9 +28,6 @@ public class Player {
     private double crashTime = 0;
     private double handlingTime = 0;
     private boolean onRoad = true;
-
-    // The objects this car is touching now, so each one works once per visit
-    private final Set<TrackObject> touching = new HashSet<>();
 
     public Player(VehicleChoice choice, Vehicle vehicle, KeyCode up, KeyCode down, KeyCode left, KeyCode right) {
         this.choice = choice;
@@ -68,24 +62,27 @@ public class Player {
         handlingTime = HANDLING_RECOVERY;
     }
 
-    // True only at the moment the car drives onto the object
-    public boolean startsTouching(TrackObject object) {
-        boolean touches = touches(object);
-        if (!touches) {
-            touching.remove(object);
-            return false;
+    // Size of the car in pixels, the same as its drawing in CarView
+    public double getCarLength() {
+        switch (choice) {
+            case SPORTCAR:
+                return 44;
+            case BIKE:
+                return 38;
+            default:
+                return 51;
         }
-        return touching.add(object);
     }
 
-    // Checks the middle, the front and the back of the car
-    private boolean touches(TrackObject object) {
-        double radians = Math.toRadians(vehicle.getHeading());
-        double dx = 16 * Math.cos(radians);
-        double dy = 16 * Math.sin(radians);
-        double x = vehicle.getPositionX();
-        double y = vehicle.getPositionY();
-        return object.contains(x, y) || object.contains(x + dx, y + dy) || object.contains(x - dx, y - dy);
+    public double getCarWidth() {
+        switch (choice) {
+            case SPORTCAR:
+                return 26;
+            case BIKE:
+                return 18;
+            default:
+                return 30;
+        }
     }
 
     public void startSlide(double seconds) {

@@ -9,14 +9,22 @@ package Tracks;
  * @author LENOVO
  */
 import TrackObjects.TrackObject;
+import Vehicles.Vehicle;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class Track {
     private final List<Checkpoint> checkpoints = new ArrayList<>();
 
     // Obstacles, boosts and oil spills placed on the road
     private final List<TrackObject> trackObjects = new ArrayList<>();
+
+    // The objects each vehicle is touching now, so an object works once per visit
+    private final Map<Vehicle, Set<TrackObject>> touching = new HashMap<>();
 
     // Start / Finish line rectangle
     private double finishX;
@@ -67,6 +75,51 @@ public class Track {
 
     public List<TrackObject> getTrackObjects() {
         return trackObjects;
+    }
+
+    // Checks every obstacle, boost and oil spill against the whole car.
+    // When the car drives onto an active object, its effect is applied (polymorphism).
+    // Returns the objects that were applied in this step.
+    public List<TrackObject> checkTrackObjects(Vehicle vehicle, double carLength, double carWidth) {
+        List<TrackObject> applied = new ArrayList<>();
+        Set<TrackObject> before = touching.computeIfAbsent(vehicle, v -> new HashSet<>());
+        for (TrackObject object : trackObjects) {
+            if (!carTouches(vehicle, carLength, carWidth, object)) {
+                before.remove(object);
+            } else if (before.add(object) && object.isActive()) {
+                object.applyEffect(vehicle);
+                applied.add(object);
+            }
+        }
+        return applied;
+    }
+
+    // True if any part of the car (a turned rectangle) touches the object (a rectangle).
+    // Two rectangles touch, unless there is a gap between them when they are seen
+    // along the x axis, the y axis, the length of the car or the width of the car.
+    public boolean carTouches(Vehicle vehicle, double carLength, double carWidth, TrackObject object) {
+        double radians = Math.toRadians(vehicle.getHeading());
+        double cos = Math.cos(radians);
+        double sin = Math.sin(radians);
+        double halfLength = carLength / 2;
+        double halfWidth = carWidth / 2;
+        double halfObjectWidth = object.getWidth() / 2;
+        double halfObjectHeight = object.getHeight() / 2;
+        double dx = object.getX() + halfObjectWidth - vehicle.getPositionX();
+        double dy = object.getY() + halfObjectHeight - vehicle.getPositionY();
+
+        // Seen along the x axis and the y axis
+        double carHalfX = Math.abs(cos) * halfLength + Math.abs(sin) * halfWidth;
+        double carHalfY = Math.abs(sin) * halfLength + Math.abs(cos) * halfWidth;
+        if (Math.abs(dx) > carHalfX + halfObjectWidth || Math.abs(dy) > carHalfY + halfObjectHeight) {
+            return false;
+        }
+        // Seen along the length and the width of the car
+        double alongCar = Math.abs(dx * cos + dy * sin);
+        double acrossCar = Math.abs(-dx * sin + dy * cos);
+        double objectHalfAlong = Math.abs(cos) * halfObjectWidth + Math.abs(sin) * halfObjectHeight;
+        double objectHalfAcross = Math.abs(sin) * halfObjectWidth + Math.abs(cos) * halfObjectHeight;
+        return alongCar <= halfLength + objectHalfAlong && acrossCar <= halfWidth + objectHalfAcross;
     }
 
     public double getFinishX() {
